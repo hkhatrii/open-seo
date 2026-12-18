@@ -35,14 +35,9 @@ function clampSerpDepth(depth: number): number {
  * find_targets_in, a sitelink or PAA mention could stop the crawl before the
  * domain's organic listing and record a false "not ranking".
  */
-function stopCrawlOnTarget(targetDomain: string) {
-  return {
-    stop_crawl_on_match: [
-      { match_value: targetDomain, match_type: "with_subdomains" },
-    ],
-    find_targets_in: ["organic"],
-  };
-}
+// DataForSEO stopped accepting `stop_crawl_on_match` for Google (Dec 2026:
+// 40501 "not supported for the 'google' search engine"), which made every
+// rank check fail and show as "not ranking". Rank checks now crawl full depth.
 
 // Kept as a hand-written schema: the SDK's BaseSerpApiElementItem type omits
 // etv / estimated_paid_traffic_cost / backlinks_info / rank_changes, which we
@@ -220,7 +215,6 @@ export async function fetchRankCheckSerp(input: {
         device: input.device,
         os: input.device === "desktop" ? "windows" : "android",
         depth,
-        ...stopCrawlOnTarget(input.targetDomain),
       },
     ],
   );
@@ -286,11 +280,6 @@ export async function postRankCheckTasks(input: {
       device: task.device,
       os: task.device === "desktop" ? "windows" : "android",
       depth,
-      // Queued tasks are billed provisionally at full depth at post time;
-      // task_get later reports the reduced actual cost when the crawl
-      // stopped early. We meter customers on the post-time amount —
-      // collection-time metering is a possible future optimization.
-      ...stopCrawlOnTarget(input.targetDomain),
       // Echoed back on the response entry and task_get; used to map a
       // DataForSEO task id back to our keyword without relying on order.
       tag: `${task.keywordId}:${task.device}`,
